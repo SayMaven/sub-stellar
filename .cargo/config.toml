@@ -1,0 +1,5 @@
+[build]
+jobs = 2
+
+[env]
+RUST_MIN_STACK = "8388608"

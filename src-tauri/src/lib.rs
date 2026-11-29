@@ -18,6 +18,7 @@ pub fn run() {
             commands::ytdl::ytdl_check_binary,
             commands::ytdl::ytdl_download_media,
             commands::ytdl::ytdl_download_subtitle,
+            commands::ytdl::ytdl_get_cache_dir,
             commands::ytdl::ytdl_list_cached_media,
             commands::ytdl::ytdl_delete_cached_media,
             commands::lyrics_proxy::lyrics_http_get,

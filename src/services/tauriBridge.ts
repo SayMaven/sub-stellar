@@ -300,6 +300,17 @@ export const tauriBridge = {
     }
   },
 
+  async getYouTubeCacheDir(): Promise<string | null> {
+    if (isTauriEnvironment()) {
+      try {
+        return await invokeTauri<string>('ytdl_get_cache_dir');
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  },
+
   async listCachedYouTubeMedia(): Promise<CachedMediaItem[]> {
     if (!isTauriEnvironment()) return [];
     try {

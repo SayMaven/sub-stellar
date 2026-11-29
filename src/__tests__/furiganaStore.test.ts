@@ -130,5 +130,23 @@ describe('Kuromoji integration (real dictionary)', () => {
     },
     60_000
   );
+
+  it('normalizeKuromojiTokens preserves spaces, symbols, and filters * readings (Rust parity)', async () => {
+    const { normalizeKuromojiTokens } = await import('../workers/furiganaTokenize');
+    expect(normalizeKuromojiTokens('   ', [])).toEqual([]);
+
+    const line = 'Lonely ロリロリ神 降臨!';
+    const raw = [
+      { surface_form: 'Lonely', reading: '*' },
+      { surface_form: 'ロリロリ', reading: 'ロリロリ' },
+      { surface_form: '神', reading: 'カミ' },
+      { surface_form: '降臨', reading: 'コウリン' },
+    ];
+    const normalized = normalizeKuromojiTokens(line, raw);
+    expect(normalized.map((t) => t.surface).join('')).toBe(line);
+    expect(normalized[0]).toEqual({ surface: 'Lonely', reading: undefined });
+    expect(normalized[1]).toEqual({ surface: ' ', reading: undefined });
+    expect(normalized[normalized.length - 1]).toEqual({ surface: '!', reading: undefined });
+  });
 });
 

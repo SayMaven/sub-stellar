@@ -10,6 +10,7 @@ import type { IpadicFeatures, Tokenizer } from '@sglkc/kuromoji';
 import BrowserDictionaryLoader from '@sglkc/kuromoji/src/loader/BrowserDictionaryLoader.js';
 import * as fflate from 'fflate';
 import type { MorphToken } from '../engine/text/furiganaAlign';
+import { normalizeKuromojiTokens } from './furiganaTokenize';
 
 // Patch BrowserDictionaryLoader to:
 // 1. Repair URLs corrupted by Kuromoji's regex (which turns http:// into http:/)
@@ -109,26 +110,7 @@ self.onmessage = async (event: MessageEvent<FuriganaWorkerRequest>) => {
     const tokens: MorphToken[][] = lines.map((line) => {
       if (line.trim().length === 0) return [];
       const rawTokens = tokenizer.tokenize(line);
-      const lineTokens: MorphToken[] = [];
-      let cursor = 0;
-      for (const t of rawTokens) {
-        const surface = t.surface_form;
-        if (!surface) continue;
-        const pos = line.indexOf(surface, cursor);
-        if (pos !== -1) {
-          if (pos > cursor) {
-            lineTokens.push({ surface: line.slice(cursor, pos), reading: undefined });
-          }
-          lineTokens.push({ surface, reading: t.reading && t.reading !== '*' ? t.reading : undefined });
-          cursor = pos + surface.length;
-        } else {
-          lineTokens.push({ surface, reading: t.reading && t.reading !== '*' ? t.reading : undefined });
-        }
-      }
-      if (cursor < line.length) {
-        lineTokens.push({ surface: line.slice(cursor), reading: undefined });
-      }
-      return lineTokens;
+      return normalizeKuromojiTokens(line, rawTokens);
     });
     const response: FuriganaWorkerResponse = { id, type: 'RESULT', tokens };
     (self as unknown as Worker).postMessage(response);

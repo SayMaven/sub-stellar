@@ -344,24 +344,46 @@ pub async fn media_open_dialog(app: tauri::AppHandle) -> Result<Option<String>, 
     }
 }
 
+const ALLOWED_MEDIA_EXTENSIONS: &[&str] = &[
+    "mp4", "mkv", "webm", "mov", "avi", "m4v", "ts",
+    "mp3", "m4a", "wav", "ogg", "opus", "flac", "aac", "alac",
+];
+
+fn is_allowed_media_file(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|ext| ALLOWED_MEDIA_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
 #[tauri::command]
 pub fn allow_asset_file(app: tauri::AppHandle, path: String) -> Result<String, String> {
     let target = PathBuf::from(path.trim());
-    if !target.exists() {
+    if !target.exists() || !target.is_file() {
         return Err(format!("Media file not found on disk: {}", target.display()));
     }
-    let _ = app.asset_protocol_scope().allow_file(&target);
-    if let Some(parent) = target.parent() {
-        let _ = app.asset_protocol_scope().allow_directory(parent, false);
+    if !is_allowed_media_file(&target) {
+        return Err(format!(
+            "Unsupported media file extension: {}",
+            target.display()
+        ));
     }
-    Ok(target.to_string_lossy().into_owned())
+    let canonical = fs::canonicalize(&target).unwrap_or(target);
+    let _ = app.asset_protocol_scope().allow_file(&canonical);
+    Ok(canonical.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
 pub async fn read_local_media_bytes(path: String) -> Result<tauri::ipc::Response, String> {
     let target = PathBuf::from(path.trim());
-    if !target.exists() {
+    if !target.exists() || !target.is_file() {
         return Err(format!("Media file not found on disk: {}", target.display()));
+    }
+    if !is_allowed_media_file(&target) {
+        return Err(format!(
+            "Unsupported media file extension: {}",
+            target.display()
+        ));
     }
     let bytes = tauri::async_runtime::spawn_blocking(move || fs::read(&target))
         .await
@@ -401,14 +423,25 @@ pub async fn export_save_dialog(default_name: String, ext: String) -> Result<Opt
 pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     let target = PathBuf::from(path.trim());
     if !target.exists() {
-        return Err(format!("File does not exist: {}", target.display()));
+        return Err(format!("File or folder does not exist: {}", target.display()));
     }
 
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new("explorer.exe")
-            .arg(format!("/select,{}", target.display()))
-            .spawn()
+        use std::os::windows::process::CommandExt;
+        let resolved = fs::canonicalize(&target).unwrap_or(target);
+        let raw = resolved.to_string_lossy();
+        let clean = raw.strip_prefix(r"\\?\").unwrap_or(&raw).replace('/', r"\");
+
+        let mut cmd = std::process::Command::new("explorer.exe");
+        if resolved.is_dir() {
+            cmd.raw_arg(format!("\"{}\"", clean));
+        } else {
+            // /select, must stay unquoted while the target path is quoted so explorer.exe
+            // does not fall back to opening Documents on paths containing spaces.
+            cmd.raw_arg(format!("/select,\"{}\"", clean));
+        }
+        cmd.spawn()
             .map_err(|e| format!("Failed to launch Explorer: {}", e))?;
     }
 
