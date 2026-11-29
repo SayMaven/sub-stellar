@@ -4,6 +4,7 @@ pub mod ytdl;
 pub mod ytdl_helpers;
 pub mod lyrics_proxy;
 pub mod ffmpeg;
+pub mod ffmpeg_burnin;
 pub mod ffmpeg_probe;
 pub mod project_io;
 pub mod fonts;
