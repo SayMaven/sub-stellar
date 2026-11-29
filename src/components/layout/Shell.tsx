@@ -1,8 +1,7 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { MainStage } from '../studio/MainStage';
-import { YouTubeDrawer } from '../youtube/YouTubeDrawer';
 import { TelemetryOverlay } from '../common/TelemetryOverlay';
 import {
   UnsavedChangesHost,
@@ -18,6 +17,9 @@ import { isEditableTarget } from '../../engine/layout/layoutMath';
 import { restoreCachedMediaFile, saveProjectToDisk } from '../../services/mediaCache';
 import { tauriBridge } from '../../services/tauriBridge';
 
+const YouTubeDrawer = lazy(() =>
+  import('../youtube/YouTubeDrawer').then((m) => ({ default: m.YouTubeDrawer }))
+);
 const LyricsDrawer = lazy(() =>
   import('../lyrics/LyricsDrawer').then((m) => ({ default: m.LyricsDrawer }))
 );
@@ -33,6 +35,13 @@ const SettingsModal = lazy(() =>
 
 export const Shell: React.FC = () => {
   const activeTab = useStudioStore((s) => s.activeTab);
+  const [hasVisitedYouTube, setHasVisitedYouTube] = useState(activeTab === 'youtube');
+
+  useEffect(() => {
+    if (activeTab === 'youtube' && !hasVisitedYouTube) {
+      setHasVisitedYouTube(true);
+    }
+  }, [activeTab, hasVisitedYouTube]);
   const togglePlay = useStudioStore((s) => s.togglePlay);
   const stepTime = useStudioStore((s) => s.stepTime);
   const setActiveTab = useStudioStore((s) => s.setActiveTab);
@@ -278,14 +287,24 @@ export const Shell: React.FC = () => {
             <MainStage />
           </div>
 
-          {/* YouTube Downloader & Cache Workbench (Persistent DOM so active downloads & Furigana tasks never reset) */}
-          <div
-            className={`w-full h-full flex flex-col overflow-hidden ${
-              activeTab === 'youtube' ? 'flex' : 'hidden'
-            }`}
-          >
-            <YouTubeDrawer />
-          </div>
+          {/* YouTube Downloader & Cache Workbench (Lazy-loaded on first visit, then persistent DOM so active downloads never reset) */}
+          {hasVisitedYouTube && (
+            <div
+              className={`w-full h-full flex flex-col overflow-hidden ${
+                activeTab === 'youtube' ? 'flex' : 'hidden'
+              }`}
+            >
+              <Suspense
+                fallback={
+                  <div className="flex-1 flex items-center justify-center text-xs font-mono text-gatefold-text-3">
+                    Loading YouTube module...
+                  </div>
+                }
+              >
+                <YouTubeDrawer />
+              </Suspense>
+            </div>
+          )}
 
           {/* Other Secondary Drawers / Modals (Loaded on demand) */}
           {activeTab !== 'studio' && activeTab !== 'youtube' && (

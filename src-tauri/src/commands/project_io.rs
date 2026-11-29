@@ -445,6 +445,31 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
             .map_err(|e| format!("Failed to launch Explorer: {}", e))?;
     }
 
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = std::process::Command::new("open");
+        if target.is_dir() {
+            cmd.arg(&target);
+        } else {
+            cmd.arg("-R").arg(&target);
+        }
+        cmd.spawn()
+            .map_err(|e| format!("Failed to launch Finder: {}", e))?;
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let open_target = if target.is_dir() {
+            target.as_path()
+        } else {
+            target.parent().unwrap_or(target.as_path())
+        };
+        std::process::Command::new("xdg-open")
+            .arg(open_target)
+            .spawn()
+            .map_err(|e| format!("Failed to launch file manager: {}", e))?;
+    }
+
     Ok(())
 }
 

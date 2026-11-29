@@ -42,6 +42,8 @@ jobs:
   rust-core:
     name: Rust Core Tests
     runs-on: ubuntu-22.04
+    env:
+      CARGO_BUILD_JOBS: "4"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
